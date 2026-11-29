@@ -101,12 +101,12 @@ TargetInfo::GlobalList GLSLTargetInfo::create_globals(GLSLTypes& types) {
 
         // Compatibility Profile Built-In Language Variables (7.1.7)
         {"gl_ClipVertex;",                               types.gl_vec4},
-        {"vec4 gl_FrontColor",                           types.gl_vec4},
-        {"vec4 gl_BackColor",                            types.gl_vec4},
-        {"vec4 gl_FrontSecondaryColor",                  types.gl_vec4},
-        {"vec4 gl_BackSecondaryColor",                   types.gl_vec4},
-        {"vec4 gl_TexCoord",                             types.gl_vec4},
-        {"float gl_FogFragCoord",                        types.gl_float},
+        {"gl_FrontColor",                           types.gl_vec4},
+        {"gl_BackColor",                            types.gl_vec4},
+        {"gl_FrontSecondaryColor",                  types.gl_vec4},
+        {"gl_BackSecondaryColor",                   types.gl_vec4},
+        {"gl_TexCoord",                             types.gl_vec4},
+        {"gl_FogFragCoord",                        types.gl_float},
 
         // Built-In Constans (7.3)
         {"gl_MaxVertexAttribs",                          types.gl_int},
