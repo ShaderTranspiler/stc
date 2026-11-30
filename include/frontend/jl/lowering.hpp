@@ -21,8 +21,7 @@ namespace stc::jl {
 //    SIR context without problem
 
 class JLLoweringVisitor final : public JLVisitor<JLLoweringVisitor, JLCtx, sir::NodeId> {
-public:
-    static constexpr const char* PASS_NAME = "Julia Lowering";
+    static constexpr size_t EXPECTED_BLOCK_DEPTH = 16;
 
     using SIRNodeId = sir::NodeId;
 
@@ -35,6 +34,11 @@ public:
 
     // inited in first cmpd's visitor (usable in visitors without lifetime issues)
     std::vector<SIRNodeId>* global_cmpd_body;
+
+    // tracks the current body's subscopes
+    // used to detect difference between Julia and GLSL scoping rules (GLSL-specific!)
+    std::vector<NodeId> block_stack{NodeId::null_id()};
+    std::unordered_map<SIRNodeId, NodeId> local_decl_block{};
 
     // set by to lower()
     NodeId jl_ast_root{};
@@ -50,6 +54,8 @@ public:
         : JLVisitor{ctx},
           sir_ctx{sir::SIRCtx::move_pools_from(std::move(ctx), initial_node_arena_size)} {
         cache_symbols();
+        block_stack.reserve(EXPECTED_BLOCK_DEPTH);
+        local_decl_block.reserve(128);
     }
 
     bool pre_visit_ptr(Expr* expr);
@@ -115,6 +121,8 @@ private:
 
     // skips id-lookup roundtrip for nodes that have already been looked up
     SIRNodeId visit_ptr(Expr* node);
+
+    bool is_visible_in_current_block(SIRNodeId decl) const;
 
     SymbolId sym_plus, sym_minus, sym_asterisk, sym_slash, sym_div, sym_caret, sym_perc, sym_rem,
         sym_dbl_eq, sym_neq, sym_lt, sym_leq, sym_gt, sym_geq, sym_xor, sym_amper, sym_pipe,

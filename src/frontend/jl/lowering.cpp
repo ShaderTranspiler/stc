@@ -88,6 +88,20 @@ SIRNodeId JLLoweringVisitor::visit_ptr(Expr* node) {
     return this->dispatch_wrapper(node);
 }
 
+bool JLLoweringVisitor::is_visible_in_current_block(SIRNodeId decl) const {
+    auto it = local_decl_block.find(decl);
+    // if lowering didn't put it in a block, it's non-local and this check doesn't apply
+    if (it == local_decl_block.end())
+        return true;
+
+    for (NodeId block : block_stack) {
+        if (block == it->second)
+            return true;
+    }
+
+    return false;
+}
+
 SIRNodeId JLLoweringVisitor::lower(NodeId global_cmpd_id) {
     jl_ast_root = global_cmpd_id;
 
@@ -227,8 +241,13 @@ SIRNodeId JLLoweringVisitor::visit_VarDecl(VarDecl& var) {
     SIRNodeId init =
         !var.initializer.is_null() ? visit_and_check(var.initializer) : SIRNodeId::null_id();
 
-    return emplace_decl<sir::VarDecl>(&var, var.location, var.identifier, var.type, var.qualifiers,
-                                      init);
+    SIRNodeId lo_decl = emplace_decl<sir::VarDecl>(&var, var.location, var.identifier, var.type,
+                                                   var.qualifiers, init);
+
+    if (var.scope() == MaybeScopeType::Local)
+        local_decl_block.insert_or_assign(lo_decl, block_stack.back());
+
+    return lo_decl;
 }
 
 SIRNodeId JLLoweringVisitor::visit_MethodDecl(MethodDecl& method) {
@@ -236,7 +255,12 @@ SIRNodeId JLLoweringVisitor::visit_MethodDecl(MethodDecl& method) {
         return internal_error("method reached its own declaration during lowering", method);
 
     method_decls_being_lowered.emplace(&method);
-    ScopeGuard guard{[this, &method]() { method_decls_being_lowered.erase(&method); }};
+    auto prev_block_stack = std::exchange(block_stack, std::vector<NodeId>{NodeId::null_id()});
+    block_stack.reserve(EXPECTED_BLOCK_DEPTH);
+    ScopeGuard guard{[this, &method, &prev_block_stack]() {
+        method_decls_being_lowered.erase(&method);
+        block_stack = std::move(prev_block_stack);
+    }};
 
     if (in_method) {
         if (method.has_captured_syms()) {
@@ -590,6 +614,15 @@ SIRNodeId JLLoweringVisitor::visit_DeclRefExpr(DeclRefExpr& dre) {
 
     assert(!decl_id.is_null());
 
+    if (!is_visible_in_current_block(decl_id)) {
+        return fail(
+            fmt::format("'{}' is declared in a scope that is not accessible from here in the "
+                        "target language's semantics (probably a Julia if). Declare it before its "
+                        "block as a local.",
+                        sir_ctx.get_sym(decl->identifier)),
+            dre);
+    }
+
     return emplace_node<sir::DeclRefExpr>(dre.location, decl_id, dre.type);
 }
 
@@ -912,6 +945,13 @@ SIRNodeId JLLoweringVisitor::lower_if_stmt(IfExpr& if_) {
     // (unless it doesn't have a false branch in which case we keep that unset)
 
     auto lower_into_compound = [this](NodeId branch_src) -> std::optional<SIRNodeId> {
+        block_stack.push_back(branch_src);
+        const ScopeGuard pop_guard{[this]() { block_stack.pop_back(); }};
+#ifndef NDEBUG
+        const ScopeGuard pop_assert_guard{
+            [this, branch_src]() { assert(branch_src == block_stack.back()); }};
+#endif
+
         SIRNodeId lo_branch_base = SIRNodeId::null_id();
 
         // elseif gets parsed directly into the branch as an IfExpr, no compound involved
@@ -1019,6 +1059,15 @@ SIRNodeId JLLoweringVisitor::visit_IfExpr(IfExpr& if_) {
 
 SIRNodeId JLLoweringVisitor::visit_WhileExpr(WhileExpr& while_) {
     SIRNodeId lo_cond = visit_and_check(while_.condition);
+
+    // done for consistency, language rules already match here
+    NodeId block_id = while_.body;
+    block_stack.push_back(block_id);
+    const ScopeGuard pop_guard{[this]() { block_stack.pop_back(); }};
+#ifndef NDEBUG
+    const ScopeGuard pop_assert_guard{
+        [this, block_id]() { assert(block_id == block_stack.back()); }};
+#endif
 
     SIRNodeId lo_body =
         emplace_node<sir::ScopedStmt>(while_.location, visit_and_check(while_.body));
