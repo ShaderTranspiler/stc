@@ -16,10 +16,6 @@
 namespace stc::jl {
 
 class JLSema : public JLVisitor<JLSema, JLCtx, TypeId> {
-public:
-    static constexpr const char* PASS_NAME = "Julia Sema";
-
-private:
     TypePool& tpool;
     std::deque<JLScope> scopes;
     std::vector<NodeId> captured_uniforms{};
