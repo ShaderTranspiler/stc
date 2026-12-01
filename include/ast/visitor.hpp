@@ -45,12 +45,7 @@ protected:
 
 public:
     explicit ASTVisitor(CtxTy& ast_context)
-        : ctx{ast_context} {
-        static_assert(
-            requires {
-                { ImplTy::PASS_NAME } -> std::convertible_to<const char*>;
-            }, "AST visitor pass without PASS_NAME descriptor");
-    }
+        : ctx{ast_context} {}
 
     RetTy visit(NodeBaseTy* node, bool call_pre_visit = true) {
         if (call_pre_visit) {

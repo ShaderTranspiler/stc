@@ -3,5 +3,5 @@ function main()
         x = 2
     end
 
-    y = x # ERROR(missing): local
+    y = x # ERROR: local
 end

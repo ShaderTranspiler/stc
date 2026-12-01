@@ -9,7 +9,6 @@ namespace stc::jl {
 
 // ctx can be partially moved, use the constructor taking pools explicitly for this case
 class JLDumper final : public JLVisitor<JLDumper, const JLCtx, void> {
-private:
     const TypePool& type_pool;
     const SymbolPool& sym_pool;
     const TranspilerConfig& config;
@@ -18,8 +17,6 @@ private:
     size_t indent_level = 0U;
 
 public:
-    static constexpr const char* PASS_NAME = "Julia Dumper";
-
     // constructor for not-partially-moved contexts
     explicit JLDumper(const JLCtx& ctx, std::ostream& out)
         : JLVisitor{ctx},
