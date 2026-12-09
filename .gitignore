@@ -44,3 +44,6 @@ Testing/
 
 # anything beginning with 'tmp' from root
 /tmp*
+
+# vim undo files
+*.un~
