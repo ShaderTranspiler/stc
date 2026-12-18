@@ -7,7 +7,8 @@
 
 ---
 
-This project is being developed as my Computer Science BSc thesis at ELTE.
+This project was initially developed as part of my Computer Science BSc thesis at ELTE.
+For in-depth explanation about the motivation, internals, algorithms used and the automatic speedups using the transpiler can lead to, see [my TDK paper](https://szgerii.github.io/TDK.pdf).
 
 ---
 
